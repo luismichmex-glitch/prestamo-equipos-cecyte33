@@ -1,4 +1,4 @@
-const CACHE_NAME = "cecyte33-prestamos-v1";
+const CACHE_NAME = "cecyte33-prestamos-v2";
 const STATIC_ASSETS = [
   "./",
   "./index.html",

@@ -14,7 +14,9 @@
     isLoading: false,
     scannerInstance: null,
     scannerRunning: false,
-    scanHandling: false
+    scanHandling: false,
+    replacingLoan: null,
+    replaceSelectedEquipo: null
   };
 
   // DOM References
@@ -68,7 +70,18 @@
     newStudentControlDisplay: document.getElementById("new-student-control-display"),
     newStudentName: document.getElementById("new-student-name"),
     newStudentGroup: document.getElementById("new-student-group"),
-    btnSaveNewStudent: document.getElementById("btn-save-new-student")
+    btnSaveNewStudent: document.getElementById("btn-save-new-student"),
+
+    modalReplaceItem: document.getElementById("modal-replace-item"),
+    btnCloseReplace: document.getElementById("btn-close-replace"),
+    formReplaceItem: document.getElementById("form-replace-item"),
+    replaceStudentMeta: document.getElementById("replace-student-meta"),
+    replaceOldItem: document.getElementById("replace-old-item"),
+    replaceNewItem: document.getElementById("replace-new-item"),
+    replaceEquipmentGrid: document.getElementById("replace-equipment-grid"),
+    replaceReasonChips: document.getElementById("replace-reason-chips"),
+    replaceMotivo: document.getElementById("replace-motivo"),
+    btnConfirmReplace: document.getElementById("btn-confirm-replace")
   };
 
   // Icons SVG helpers
@@ -79,7 +92,8 @@
     checkCircle: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`,
     plus: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
     badge: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg>`,
-    check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+    check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+    swap: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 8 16 13"/><line x1="21" y1="8" x2="9" y2="8"/><polyline points="8 21 3 16 8 11"/><line x1="3" y1="16" x2="15" y2="16"/></svg>`
   };
 
   // Utilities
@@ -281,10 +295,16 @@
 
           <footer class="loan-card-footer">
             ${credHtml}
-            <button type="button" class="btn-return" data-return-row="${escapeHtml(item.row)}">
-              ${ICONS.check}
-              <span>Marcar Entregado</span>
-            </button>
+            <div class="loan-actions-row">
+              <button type="button" class="btn-replace" data-replace-row="${escapeHtml(item.row)}">
+                ${ICONS.swap}
+                <span>Cambiar</span>
+              </button>
+              <button type="button" class="btn-return" data-return-row="${escapeHtml(item.row)}">
+                ${ICONS.check}
+                <span>Marcar Entregado</span>
+              </button>
+            </div>
           </footer>
         </article>
       `;
@@ -620,6 +640,112 @@
     }
   }
 
+  // Replace Equipment Modal
+  function openReplaceModal(row) {
+    const loan = state.activos.find((a) => String(a.row) === String(row));
+    if (!loan) return;
+
+    state.replacingLoan = loan;
+    state.replaceSelectedEquipo = null;
+    el.replaceStudentMeta.textContent = `${loan.alumno} · Grupo ${loan.grupo || "S/G"}`;
+    el.replaceOldItem.textContent = loan.articulo;
+    el.replaceMotivo.value = "";
+    el.replaceReasonChips.querySelectorAll(".reason-chip").forEach((c) => c.classList.remove("is-active"));
+
+    updateReplaceSelectionUI();
+    renderReplaceGrid();
+    el.modalReplaceItem.classList.remove("hidden");
+  }
+
+  function closeReplaceModal() {
+    el.modalReplaceItem.classList.add("hidden");
+    state.replacingLoan = null;
+    state.replaceSelectedEquipo = null;
+  }
+
+  function updateReplaceSelectionUI() {
+    const picked = state.replaceSelectedEquipo;
+    el.replaceNewItem.textContent = picked || "Elige equipo";
+    el.replaceNewItem.classList.toggle("is-new", Boolean(picked));
+    el.replaceNewItem.classList.toggle("is-new-empty", !picked);
+    el.btnConfirmReplace.disabled = !picked;
+  }
+
+  function renderReplaceGrid() {
+    if (!state.replacingLoan) return;
+    const currentNorm = normalize(state.replacingLoan.articulo);
+
+    el.replaceEquipmentGrid.innerHTML = state.equipos.map((eq) => {
+      const isCurrent = normalize(eq.nombre) === currentNorm;
+      const locked = isCurrent || isEquipoLocked(eq);
+      const selected = !locked && state.replaceSelectedEquipo === eq.nombre;
+      const cls = locked
+        ? "equipment-tile is-locked"
+        : selected
+          ? "equipment-tile is-selected"
+          : "equipment-tile";
+      const icon = locked
+        ? ICONS.lock
+        : selected
+          ? ICONS.checkCircle
+          : eq.unico
+            ? ICONS.laptop
+            : ICONS.tool;
+
+      return `
+        <button
+          type="button"
+          class="${cls}"
+          data-replace-equipo="${escapeHtml(eq.nombre)}"
+          ${locked ? 'disabled aria-disabled="true"' : `aria-pressed="${selected}"`}
+        >
+          <span class="tile-icon" aria-hidden="true">${icon}</span>
+          <span class="tile-label">${escapeHtml(eq.nombre)}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  async function handleConfirmReplace(evt) {
+    evt.preventDefault();
+    const loan = state.replacingLoan;
+    const nuevoArticulo = state.replaceSelectedEquipo;
+    const motivo = el.replaceMotivo.value.trim();
+
+    if (!loan || !nuevoArticulo) return;
+
+    el.btnConfirmReplace.disabled = true;
+    el.btnConfirmReplace.textContent = "Cambiando...";
+
+    try {
+      const res = await window.ApiClient.post("sustituir", {
+        row: Number(loan.row) || loan.row,
+        nuevoArticulo,
+        motivo
+      });
+
+      const oldName = loan.articulo;
+      if (res.prestamo) {
+        state.activos = state.activos.filter((a) => String(a.row) !== String(loan.row));
+        state.activos.unshift(res.prestamo);
+      } else {
+        await syncData(true);
+      }
+
+      closeReplaceModal();
+      renderActivos();
+      renderEquipmentGrid();
+      updateHeaderAndBadge();
+      showToast(`Cambio realizado: ${oldName} → ${nuevoArticulo}`, "success");
+    } catch (err) {
+      console.error(err);
+      showToast(err.message || "Error al sustituir equipo", "error");
+      el.btnConfirmReplace.disabled = !state.replaceSelectedEquipo;
+    } finally {
+      el.btnConfirmReplace.textContent = "Confirmar Cambio";
+    }
+  }
+
   // Event Listeners
   function bindEvents() {
     el.tabPrestar.addEventListener("click", () => switchTab("prestar"));
@@ -689,9 +815,41 @@
     el.loanFilter.addEventListener("input", renderActivos);
 
     el.loansList.addEventListener("click", (evt) => {
+      const replaceBtn = evt.target.closest(".btn-replace[data-replace-row]");
+      if (replaceBtn && !replaceBtn.disabled) {
+        openReplaceModal(replaceBtn.dataset.replaceRow);
+        return;
+      }
       const btn = evt.target.closest(".btn-return[data-return-row]");
       if (!btn || btn.disabled) return;
       handleReturnLoan(btn.dataset.returnRow, btn);
+    });
+
+    // Replace equipment modal
+    el.btnCloseReplace.addEventListener("click", closeReplaceModal);
+    el.formReplaceItem.addEventListener("submit", handleConfirmReplace);
+    el.modalReplaceItem.addEventListener("click", (evt) => {
+      if (evt.target === el.modalReplaceItem) closeReplaceModal();
+    });
+    el.replaceEquipmentGrid.addEventListener("click", (evt) => {
+      const tile = evt.target.closest(".equipment-tile[data-replace-equipo]");
+      if (!tile || tile.disabled) return;
+      const name = tile.dataset.replaceEquipo;
+      state.replaceSelectedEquipo = state.replaceSelectedEquipo === name ? null : name;
+      updateReplaceSelectionUI();
+      renderReplaceGrid();
+    });
+    el.replaceReasonChips.addEventListener("click", (evt) => {
+      const chip = evt.target.closest(".reason-chip[data-reason]");
+      if (!chip) return;
+      const wasActive = chip.classList.contains("is-active");
+      el.replaceReasonChips.querySelectorAll(".reason-chip").forEach((c) => c.classList.remove("is-active"));
+      if (wasActive) {
+        el.replaceMotivo.value = "";
+      } else {
+        chip.classList.add("is-active");
+        el.replaceMotivo.value = chip.dataset.reason || "";
+      }
     });
 
     // Scanner modal
