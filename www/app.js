@@ -298,7 +298,7 @@
             <div class="loan-actions-row">
               <button type="button" class="btn-replace" data-replace-row="${escapeHtml(item.row)}">
                 ${ICONS.swap}
-                <span>Cambiar</span>
+                <span>Sustituir</span>
               </button>
               <button type="button" class="btn-return" data-return-row="${escapeHtml(item.row)}">
                 ${ICONS.check}
