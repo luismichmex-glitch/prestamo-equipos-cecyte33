@@ -1,0 +1,18 @@
+{
+  "name": "prestamo-equipos-cecyte33",
+  "version": "1.0.0",
+  "description": "Control de Préstamos de Equipos - CECyTE 33 Capula",
+  "private": true,
+  "scripts": {
+    "sync": "npx cap sync android",
+    "open:android": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "html5-qrcode": "^2.3.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "mx.cecyte33.prestamos",
+  "appName": "Préstamos CECyTE 33",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

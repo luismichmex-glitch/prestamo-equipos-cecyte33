@@ -1,0 +1,26 @@
+{
+  "name": "Préstamos CECyTE 33",
+  "short_name": "Préstamos 33",
+  "description": "Control de préstamos de equipos — Laboratorio de Cómputo CECyTE 33 Capula",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#1B8A4B",
+  "background_color": "#F8FAFC",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
