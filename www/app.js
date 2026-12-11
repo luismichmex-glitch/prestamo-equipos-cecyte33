@@ -16,7 +16,9 @@
     scannerRunning: false,
     scanHandling: false,
     replacingLoan: null,
-    replaceSelectedEquipo: null
+    replaceSelectedEquipo: null,
+    manageMode: false,
+    pendingDeleteEquipo: null
   };
 
   // DOM References
@@ -46,6 +48,8 @@
 
     equipmentGrid: document.getElementById("equipment-grid"),
     selectedCounter: document.getElementById("selected-counter"),
+    btnManageItems: document.getElementById("btn-manage-items"),
+    btnManageItemsLabel: document.getElementById("btn-manage-items-label"),
     btnRegisterLoan: document.getElementById("btn-register-loan"),
 
     loanFilter: document.getElementById("loan-filter"),
@@ -81,7 +85,13 @@
     replaceEquipmentGrid: document.getElementById("replace-equipment-grid"),
     replaceReasonChips: document.getElementById("replace-reason-chips"),
     replaceMotivo: document.getElementById("replace-motivo"),
-    btnConfirmReplace: document.getElementById("btn-confirm-replace")
+    btnConfirmReplace: document.getElementById("btn-confirm-replace"),
+
+    modalDeleteItem: document.getElementById("modal-delete-item"),
+    btnCloseDelete: document.getElementById("btn-close-delete"),
+    btnCancelDelete: document.getElementById("btn-cancel-delete"),
+    btnConfirmDelete: document.getElementById("btn-confirm-delete"),
+    deleteItemName: document.getElementById("delete-item-name")
   };
 
   // Icons SVG helpers
@@ -93,7 +103,8 @@
     plus: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
     badge: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg>`,
     check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
-    swap: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 8 16 13"/><line x1="21" y1="8" x2="9" y2="8"/><polyline points="8 21 3 16 8 11"/><line x1="3" y1="16" x2="15" y2="16"/></svg>`
+    swap: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 8 16 13"/><line x1="21" y1="8" x2="9" y2="8"/><polyline points="8 21 3 16 8 11"/><line x1="3" y1="16" x2="15" y2="16"/></svg>`,
+    closeSm: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
   };
 
   // Utilities
@@ -147,10 +158,14 @@
     el.toggleUniqueLabel.classList.toggle("is-on", state.newItemUnique);
   }
 
+  function isEquipoInActiveLoans(nombre) {
+    const target = normalize(nombre);
+    return state.activos.some((a) => normalize(a.articulo) === target);
+  }
+
   function isEquipoLocked(equipo) {
     if (!equipo || !equipo.unico) return false;
-    const target = normalize(equipo.nombre);
-    return state.activos.some((a) => normalize(a.articulo) === target);
+    return isEquipoInActiveLoans(equipo.nombre);
   }
 
   function isCredentialLeft(val) {
@@ -211,17 +226,30 @@
       }
     }
 
-    el.selectedCounter.textContent = state.selectedEquipo ? `1 seleccionado (${state.selectedEquipo})` : "Sin seleccionar";
-    el.selectedCounter.classList.toggle("is-empty", !state.selectedEquipo);
+    el.selectedCounter.textContent = state.manageMode
+      ? "Toca un artículo para borrar"
+      : state.selectedEquipo
+        ? `1 seleccionado (${state.selectedEquipo})`
+        : "Sin seleccionar";
+    el.selectedCounter.classList.toggle("is-empty", !state.selectedEquipo && !state.manageMode);
+
+    el.btnManageItems.classList.toggle("is-active", state.manageMode);
+    el.btnManageItems.setAttribute("aria-pressed", String(state.manageMode));
+    el.btnManageItemsLabel.textContent = state.manageMode ? "Listo" : "Eliminar";
 
     const tilesHtml = state.equipos.map((eq) => {
-      const locked = isEquipoLocked(eq);
-      const selected = !locked && state.selectedEquipo === eq.nombre;
+      const inUse = isEquipoInActiveLoans(eq.nombre);
+      const locked = state.manageMode ? inUse : isEquipoLocked(eq);
+      const selected = !state.manageMode && !locked && state.selectedEquipo === eq.nombre;
+      const deletable = state.manageMode && !inUse;
+
       const cls = locked
         ? "equipment-tile is-locked"
-        : selected
-          ? "equipment-tile is-selected"
-          : "equipment-tile";
+        : deletable
+          ? "equipment-tile is-deletable"
+          : selected
+            ? "equipment-tile is-selected"
+            : "equipment-tile";
       const icon = locked
         ? ICONS.lock
         : selected
@@ -229,7 +257,14 @@
           : eq.unico
             ? ICONS.laptop
             : ICONS.tool;
-      const subLabel = !eq.unico && !locked ? `<span class="tile-sub">Múltiple</span>` : "";
+      const subLabel = state.manageMode && inUse
+        ? `<span class="tile-sub">En préstamo</span>`
+        : !eq.unico && !locked
+          ? `<span class="tile-sub">Múltiple</span>`
+          : "";
+      const deleteBadge = deletable
+        ? `<span class="tile-delete-badge" aria-hidden="true">${ICONS.closeSm}</span>`
+        : "";
 
       return `
         <button
@@ -238,6 +273,7 @@
           data-equipo="${escapeHtml(eq.nombre)}"
           ${locked ? 'disabled aria-disabled="true"' : `aria-pressed="${selected}"`}
         >
+          ${deleteBadge}
           <span class="tile-icon" aria-hidden="true">${icon}</span>
           <span class="tile-label">${escapeHtml(eq.nombre)}</span>
           ${subLabel}
@@ -245,7 +281,9 @@
       `;
     }).join("");
 
-    const newTileHtml = `
+    const newTileHtml = state.manageMode
+      ? ""
+      : `
       <button id="btn-new-item" type="button" class="equipment-tile is-new">
         <span class="tile-icon" aria-hidden="true">${ICONS.plus}</span>
         <span class="tile-label">+ Nuevo</span>
@@ -746,6 +784,47 @@
     }
   }
 
+  // Delete Equipment Modal
+  function openDeleteItemModal(nombre) {
+    if (isEquipoInActiveLoans(nombre)) {
+      showToast("No puedes eliminar un artículo con préstamo activo", "warning");
+      return;
+    }
+    state.pendingDeleteEquipo = nombre;
+    el.deleteItemName.textContent = `"${nombre}"`;
+    el.modalDeleteItem.classList.remove("hidden");
+  }
+
+  function closeDeleteItemModal() {
+    el.modalDeleteItem.classList.add("hidden");
+    state.pendingDeleteEquipo = null;
+  }
+
+  async function handleConfirmDeleteItem() {
+    const nombre = state.pendingDeleteEquipo;
+    if (!nombre) return;
+
+    el.btnConfirmDelete.disabled = true;
+    el.btnConfirmDelete.textContent = "Eliminando...";
+
+    try {
+      await window.ApiClient.post("eliminar_equipo", { nombre });
+      state.equipos = state.equipos.filter((e) => normalize(e.nombre) !== normalize(nombre));
+      if (state.selectedEquipo && normalize(state.selectedEquipo) === normalize(nombre)) {
+        state.selectedEquipo = null;
+      }
+      closeDeleteItemModal();
+      renderEquipmentGrid();
+      showToast(`Artículo eliminado: ${nombre}`, "success");
+    } catch (err) {
+      console.error(err);
+      showToast(err.message || "Error al eliminar artículo", "error");
+    } finally {
+      el.btnConfirmDelete.disabled = false;
+      el.btnConfirmDelete.textContent = "Eliminar";
+    }
+  }
+
   // Event Listeners
   function bindEvents() {
     el.tabPrestar.addEventListener("click", () => switchTab("prestar"));
@@ -794,6 +873,11 @@
     });
 
     // Equipment grid delegation
+    el.btnManageItems.addEventListener("click", () => {
+      state.manageMode = !state.manageMode;
+      renderEquipmentGrid();
+    });
+
     el.equipmentGrid.addEventListener("click", (evt) => {
       const newBtn = evt.target.closest("#btn-new-item");
       if (newBtn) {
@@ -805,8 +889,20 @@
       if (!tile || tile.disabled) return;
 
       const name = tile.dataset.equipo;
+      if (state.manageMode) {
+        openDeleteItemModal(name);
+        return;
+      }
       state.selectedEquipo = state.selectedEquipo === name ? null : name;
       renderEquipmentGrid();
+    });
+
+    // Delete equipment modal
+    el.btnCloseDelete.addEventListener("click", closeDeleteItemModal);
+    el.btnCancelDelete.addEventListener("click", closeDeleteItemModal);
+    el.btnConfirmDelete.addEventListener("click", handleConfirmDeleteItem);
+    el.modalDeleteItem.addEventListener("click", (evt) => {
+      if (evt.target === el.modalDeleteItem) closeDeleteItemModal();
     });
 
     // Loan registration & return

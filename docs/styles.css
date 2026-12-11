@@ -1234,3 +1234,111 @@ button, input {
   border-color: var(--primary);
   color: var(--primary);
 }
+
+/* Delete Equipment Mode & Confirmation Modal */
+.section-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-manage-items {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--t-state), border-color var(--t-state), color var(--t-state);
+}
+
+.btn-manage-items:hover {
+  border-color: var(--locked-text);
+  color: var(--locked-text);
+}
+
+.btn-manage-items.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.equipment-tile {
+  position: relative;
+}
+
+.equipment-tile.is-deletable {
+  border-color: rgba(220, 38, 38, 0.45);
+  background-color: #FFF5F5;
+}
+
+.equipment-tile.is-deletable:hover {
+  border-color: var(--error);
+  background-color: var(--locked-surface);
+}
+
+.tile-delete-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--error);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(220, 38, 38, 0.3);
+}
+
+.delete-confirm-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--locked-surface);
+  color: var(--on-error-container);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.modal-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn-danger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--error);
+  color: #FFFFFF;
+  font-family: var(--font-headline);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity var(--t-state), transform var(--t-state);
+}
+
+.btn-danger:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btn-danger:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.btn-danger:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
